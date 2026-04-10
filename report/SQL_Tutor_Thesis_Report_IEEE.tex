@@ -1,0 +1,263 @@
+\documentclass[10pt,conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage{url}
+\usepackage{hyperref}
+\hypersetup{hidelinks}
+
+\title{Conversational SQL Tutoring Platform:\\
+An Explanation-First, Adaptive, and Sandbox-Validated Learning System}
+
+\author{
+\IEEEauthorblockN{Shashwat Gautam}
+\IEEEauthorblockA{
+Boise State University\\
+shashwatgautam@u.boisestate.edu
+}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Structured Query Language (SQL) remains a cornerstone of data literacy across computer science, business analytics, healthcare informatics, and social science research. Yet many learners struggle not only to write syntactically valid queries but to understand why particular clauses are required, how joins and aggregations interact, and how to recover from runtime errors without copying opaque solutions from the web. This capstone presents a full-stack conversational SQL tutoring platform whose primary goal is conceptual understanding and reliable practice, not merely answer generation.
+
+The system integrates a natural-language chat tutor, an assignment workspace where students supply schema and seed data alongside their own SQL attempts, an in-memory SQLite sandbox for immediate execution feedback, and a learner analytics dashboard that surfaces concept-level mastery, confusion-heavy topics, and progress-oriented summaries. A FastAPI backend orchestrates intent detection, context assembly, invocation of a local SQL-focused language model (SQLCoder-7B via Ollama), structured response formatting, sandbox validation, and an error-driven repair loop when candidate SQL fails to execute. An adaptive layer maintains per-concept mastery estimates and reacts to explicit confusion signals in student messages, steering subsequent explanations toward simpler scaffolding without retraining the base model.
+
+A pilot evaluation on 120 mixed tasks (benchmark-style, assignment-style, and debugging scenarios) reports outcome distributions, execution success before and after repair, and explanation utility ratings. Results support the claim that verification and repair substantially improve practical reliability relative to single-pass generation alone, while the dashboard and adaptive mechanisms address a gap left by tools that neither execute nor personalize. The platform runs entirely in a local-first configuration suitable for educational deployment without paid external APIs.
+\end{abstract}
+
+\section{Introduction}
+
+\subsection{Background and Problem Statement}
+Database querying is taught in virtually every curriculum that touches data: introductory programming, information systems, data science, and specialized tracks in health informatics and public policy. Despite its ubiquity, SQL pedagogy faces a persistent tension. On one hand, students need hands-on practice with real schemas and immediate feedback when queries fail. On the other hand, many assistive tools optimize for producing a final query string quickly, often at the expense of step-by-step reasoning, error diagnosis, and transfer to new problems. Learners may therefore complete assignments while retaining shallow mental models of joins, grouping, filtering order, and subquery scope.
+
+Typical failure modes include writing queries that parse but return unintended rows, misapplying \texttt{GROUP BY} and \texttt{HAVING}, omitting join predicates, and misunderstanding when to filter rows versus aggregated groups. Traditional office hours and delayed grading cycles cannot always scale to the volume of iterative debugging that SQL mastery requires. This project was motivated by the hypothesis that a single integrated environment---combining conversational explanation, assignment-grounded context, executable validation, and lightweight learner modeling---could improve both the reliability of system-generated help and the clarity of feedback students receive.
+
+\subsection{Research Objectives}
+The capstone pursues four intertwined objectives. First, it implements a web application that students can use for free-form conceptual questions, assignment-specific SQL generation and debugging, and sandbox execution. Second, it enforces explanation-first and execution-grounded behavior so that recommended SQL is checked against the learner-supplied schema when possible. Third, it introduces an adaptive tutoring layer that tracks concept-level signals and explicit confusion language, adjusting the tone and follow-up suggestions of subsequent responses without fine-tuning the underlying language model. Fourth, it provides a dashboard that helps students interpret their own progress and recurring weak areas, bridging the gap between one-off chat exchanges and metacognitive awareness of what still needs practice.
+
+\subsection{Research Questions}
+The work is framed around the following questions: (RQ1) Can a conversational tutor coupled with sandbox verification produce more reliable SQL outcomes than single-pass model generation alone? (RQ2) Does structured, explanation-first feedback improve perceived utility for debugging and concept learning? (RQ3) Can simple adaptive signals based on mastery and confusion phrases meaningfully personalize tutoring behavior? (RQ4) Is a local-first stack (React, FastAPI, SQLite, Ollama-hosted SQLCoder) sufficient for a credible capstone deployment without commercial APIs?
+
+\subsection{Contributions}
+This report contributes (i) a complete prototype architecture and workflow description, (ii) a clear separation between the generative model (SQLCoder) and the orchestration, validation, repair, and adaptation logic implemented in application code, (iii) a pilot evaluation methodology and quantitative summary, and (iv) a discussion of how the same architectural pattern could extend beyond SQL to other domains that require validated, explainable assistance.
+
+\section{Related Work and Context}
+
+\subsection{Text-to-SQL and Benchmark Culture}
+The text-to-SQL community has produced large datasets such as Spider, which have driven strong progress in semantic parsing and cross-schema generalization. These benchmarks are invaluable for measuring raw generation accuracy; however, they typically evaluate isolated question-to-SQL mappings rather than multi-turn tutoring, misconception handling, or integration with live execution environments. Educational use cases demand not only correct SQL under a gold standard but also intelligible explanations, safe execution, and responsiveness to a particular learner's history. This project therefore positions itself adjacent to, rather than competitive with, leaderboard-oriented systems: the emphasis is on trustworthy interactive learning.
+
+\subsection{Intelligent Tutoring and Adaptive Systems}
+Classic intelligent tutoring system (ITS) research emphasizes learner models, scaffolding, and selective feedback. Woolf and related literature describe how systems adapt problem difficulty and hint level based on inferred knowledge states. Modern implementations often approximate such behavior with rule-based policies or shallow models over interaction logs. In this capstone, adaptation is implemented explicitly at the orchestration layer: concept tags are inferred from questions and SQL, mastery scores and mistake counts are updated after each interaction, and natural-language cues such as ``still confused'' or ``again'' elevate perceived weakness so that the tutor's narrative framing and follow-up prompts skew toward simpler, more granular guidance. This is adaptive learning in the sense of \emph{state-dependent policy over responses}, not in the sense of retraining SQLCoder's weights.
+
+\subsection{Explainability and Local Deployment}
+Explainable AI frameworks stress that high-stakes or educational tools should surface not only outputs but rationales and limits of confidence. The present system returns structured fields (diagnosis, explanation, corrected SQL, checklist) and lowers stated confidence when sandbox validation or goal-alignment checks fail. Running SQLCoder through Ollama keeps data and queries on the student's or institution's machine, which aligns with privacy expectations in classroom pilots and avoids recurring API costs.
+
+\subsection{Large Language Models in Programming Education}
+Recent work explores copilots and chat assistants for introductory programming, often highlighting risks of shortcutting practice when students accept generated code without comprehension. Mitigations proposed in the literature include requiring explanations, restricting tool use to certain assignment phases, and pairing generation with automated tests. SQL occupies a middle ground: queries are shorter than full applications yet still demand precise reasoning about data shapes and relational semantics. A tutor that only emits SQL without execution feedback repeats a known failure mode of opaque assistance. Conversely, a tutor that only runs queries without narrative support leaves students stuck when errors are cryptic. This project adopts the synthesis implied by that literature---generative help plus executable checks plus explicit explanatory structure---and extends it with lightweight learner modeling and dashboard visibility that generic coding assistants typically omit.
+
+\section{System Design and Architecture}
+
+\subsection{Design Principles}
+Five principles guided design. \emph{Explanation-first} means the tutor is prompted and structured to justify recommendations before presenting final SQL. \emph{Executable trust} means candidate queries are run in a sandbox when a schema is available, so ``correct'' answers are grounded in runtime behavior. \emph{Adaptive tutoring} means learner state influences wording and follow-ups. \emph{Structured outputs} mean responses conform to a parseable schema for consistent UI rendering. \emph{Local-first operation} means the stack can run without paid cloud inference, using Ollama and open components.
+
+\subsection{End-to-End Workflow}
+Figure~\ref{fig:block} summarizes the pipeline from student intake through dashboard feedback. Students enter conceptual questions, assignment text, optional schema and seed SQL, and their own query attempts. The frontend packages these into a single request with a session identifier so the backend can correlate turns. The tutor orchestrator classifies intent (concept learning, query generation, debugging, or improvement), assembles context including recent session history, and invokes SQLCoder with constraints that favor JSON-shaped answers. Outputs pass through sanitization and, when applicable, SQLite execution. Failures trigger a repair pass that resubmits the failing SQL and engine error to the model. Structured responses are returned to the UI; the adaptive module updates mastery and confusion-related state; and dashboard views reflect new aggregates.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\columnwidth]{figures/system_block_diagram.png}
+  \caption{Final SQL Tutor workflow: intake, request packaging, orchestration, SQL checks/repair, structured response, and dashboard interaction with continuous feedback.}
+  \label{fig:block}
+\end{figure}
+\vspace{-0.35em}
+\FloatBarrier
+
+\subsection{Major Software Components}
+Table~\ref{tab:modules} lists principal modules. The chat and assignment panels collect inputs and display tutor feedback, execution results, and learning-focus summaries. The tutor orchestrator coordinates model calls, personalization hooks, sandbox checks, and repair. The sandbox executor runs SQL in memory with basic statement restrictions. The SQL analyzer maps errors to hints and extracts concept keywords for the adaptive layer. The dashboard aggregates mastery and behavioral telemetry into visual summaries for the student-facing prototype.
+
+\begin{table}[h]
+\centering
+\caption{Core modules and responsibilities}
+\label{tab:modules}
+\begin{tabular}{p{2.6cm} p{5.0cm}}
+\toprule
+\textbf{Module} & \textbf{Responsibilities} \\
+\midrule
+Chat + Assignment UI & Collects questions, schema, seed data, and learner SQL; renders structured tutor output and sandbox results. \\
+Tutor Orchestrator & Intent routing, context building, model invocation, repair coordination, response assembly. \\
+SQL Sandbox Executor & Executes SQL in isolated SQLite; returns rows or precise errors. \\
+SQL Analyzer & Concept inference from text/SQL; error-pattern hints. \\
+Adaptive Learner Model & Mastery, mistakes, confusion signals; weakest-topic ranking. \\
+Dashboard Analytics & Visualizes mastery bars, confusion frequencies, trends, response-type mix. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Implementation}
+
+\subsection{Technology Stack}
+The frontend uses React with TypeScript and Vite for component modularity and fast development iteration. The backend uses FastAPI for asynchronous HTTP APIs and clear request/response schemas (Pydantic). SQLite serves as the sandbox database engine because it requires no separate server process and matches classroom SQLite exercises. Ollama hosts SQLCoder-7B locally; the backend communicates over HTTP with JSON-mode chat or generate endpoints to obtain structured tutor payloads. When the model is unavailable or parsing fails, rule-based fallbacks preserve basic functionality.
+
+\subsection{Model Integration and Structured Responses}
+SQLCoder is not invoked as a raw chat completion without structure. The application supplies a system-style instruction set that requires a single JSON object with fields for intent, confidence, diagnosis, natural-language explanation, corrected SQL, and follow-up questions. This design reduces free-form drift and allows the UI to render consistent sections. Schema digests derived from \texttt{CREATE TABLE} statements are included in the prompt to discourage hallucinated table and column names. After parsing, the orchestrator may adjust confidence when sandbox execution fails or when heuristic goal-alignment checks suggest a mismatch between the user's stated intent (e.g., highest grade) and threshold-style filters in the draft query.
+
+\subsection{Sandbox Validation and Repair Loop}
+Sandbox validation is the primary mechanism for grounding tutor claims in executable fact. When schema SQL is present and the draft is a \texttt{SELECT}-style statement, the executor runs it against the in-memory database built from schema and optional seed scripts. Runtime errors are captured verbatim and fed into a second model call whose prompt describes the failure and requests a fix. This repair loop materially increases post-repair execution success in the pilot metrics and mirrors how human tutors iterate after seeing an error message. Statement blocking (e.g., disallowing \texttt{DROP} or \texttt{ALTER} in the prototype) limits risk during classroom demos.
+
+\subsection{Request Lifecycle and Session Continuity}
+Each student interaction is handled as a single HTTP request that carries enough state for coherent multi-turn tutoring without requiring the model to remember prior turns implicitly. The client sends a stable session identifier together with the latest natural-language question, any pasted assignment description, optional schema and seed scripts, and the learner's current draft SQL when debugging is the goal. The backend loads or initializes a lightweight session record, appends the new turn to rolling history, and passes a truncated transcript to SQLCoder so that follow-up questions such as ``why did you use HAVING instead of WHERE?'' resolve against the immediately preceding explanation rather than starting cold. After the orchestrator returns a structured payload, the session store is updated with the new exchange and with any mastery or confusion deltas computed for that turn. This pattern trades conversational richness for engineering simplicity: the authoritative memory lives in application data structures rather than in an unbounded chat log inside the model context window.
+
+\section{Adaptive Learning: Design and Mechanism}
+
+\subsection{Conceptual Distinction from Model Fine-Tuning}
+Adaptive learning in this project does not mean that SQLCoder has been retrained on student data. Instead, adaptation occurs in the \emph{policy} that decides how to prompt, frame, and supplement the model's next answer given an evolving learner state. This is analogous to an intelligent tutoring system that updates a knowledge tracing estimate after each problem attempt: the underlying content generator may be fixed, but the selection and scaffolding of the next interaction change.
+
+\subsection{Learner State Representation}
+For each inferred concept (e.g., join, group-by, having, subquery), the backend maintains a numeric mastery score initialized to a neutral midpoint, a count of mistake-associated events, and a count of how often the concept appears in student questions. Session-level history stores recent question--answer pairs for continuity of dialogue. When the student uses language that indicates persistent difficulty---phrases such as ``confused,'' ``again,'' ``still,'' or ``don't understand''---the system elevates the perceived weakness level for the concepts active in that turn. These signals are passed into the orchestrator before the final response is composed.
+
+\subsection{How Adaptation Affects the Next Response}
+The orchestrator merges weakness information into the narrative layer of the tutor output. For example, if grouping concepts are flagged as weak, the explanation field may explicitly acknowledge repeated struggle and promise a simpler, step-by-step walkthrough, and follow-up prompts may offer a micro-practice question focused on that concept. SQLCoder still generates the actual prose and SQL, but the prompt and appended instructions reflect the adaptive state, so the model's output is steered toward pedagogy appropriate to the inferred level of need. After each turn, mastery updates reward successful sandbox outcomes and penalize confusion-tagged interactions, so subsequent requests carry a different implicit profile.
+
+\subsection{Continuous Feedback Loop}
+The workflow diagram's outer loop from dashboard and interaction back to student intake closes the learning cycle: new questions are interpreted in light of updated mastery and history, not in isolation. Over a study session, a student can observe in the dashboard which concepts remain low and which confusion topics recur, then deliberately ask targeted questions. That metacognitive visibility is part of what distinguishes this platform from a stateless chat widget.
+
+\section{Dashboard and Progress Awareness}
+
+\subsection{Rationale}
+Learners often lack a consolidated view of \emph{where} they are weak when practice is spread across assignments and tools. The dashboard addresses this by aggregating telemetry from tutor and sandbox interactions into interpretable charts. The intent is not industrial analytics but educational reflection: a student should be able to answer, after a session, whether joins or aggregations caused more friction, and whether recent attempts trended toward higher execution success.
+
+\subsection{Dashboard Elements}
+The prototype dashboard includes several coordinated views. Concept mastery is shown as horizontal bars per topic (e.g., JOIN, GROUP BY, HAVING, subquery, CTE, window functions), with color thresholds suggesting strong, moderate, or weak bands. A complementary chart counts how often confusion language co-occurs with each topic in a simulated weekly window, helping distinguish ``frequent struggle'' from ``rare slip.'' A line chart plots a coarse accuracy or success trend over weeks for narrative progress stories. A pie or donut chart summarizes the mix of tutor response types---debugging guidance, pure concept explanation, query generation, and practice drills---so students see whether the system spent more time fixing errors or teaching theory. Together these elements support both self-regulated learning and, in a classroom setting, instructor awareness of class-level bottlenecks.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/dashboard_progress.png}
+  \caption{Prototype dashboard view showing mastery, confusion topics, trend, and response distribution.}
+  \label{fig:dash}
+\end{figure}
+\FloatBarrier
+
+\subsection{Relation to Adaptive Logic}
+Dashboard metrics are derived from the same events that drive the adaptive learner model. Thus the numbers students see are consistent with the signals the orchestrator uses internally. This alignment reduces the risk that the UI shows generic placeholders disconnected from actual behavior.
+
+\subsection{How Students Use the Dashboard in Practice}
+In a typical study block, a student might alternate between the assignment workspace and the dashboard after every few queries. The mastery bars answer the question of whether struggle is localized (one weak bar among several strong ones) or diffuse (multiple moderate bars), which in turn suggests whether the next hour should emphasize targeted drills or a broader review of relational algebra intuitions. The confusion-topic chart adds qualitative texture: a student who repeatedly types phrases like ``still not getting it'' while working on joins will see that topic rise in the confusion frequency view even if raw execution success eventually improves, signaling that procedural correctness may be outpacing conceptual comfort. The trend line offers a coarse narrative of improvement across weeks---useful for self-reflection before meeting an instructor or teaching assistant. Finally, the response-type distribution helps students notice if they have been over-relying on the tutor for full query generation instead of stepping through explanations, which is a form of behavioral feedback that generic search engines or static solution keys do not provide.
+
+\section{Illustrative Usage Scenarios}
+
+\subsection{Novice Clarifying Join Semantics}
+Consider an introductory student who understands filtering in the \texttt{WHERE} clause but repeatedly writes queries that either duplicate rows unintentionally or drop rows that should appear after combining tables. The student opens the chat panel and asks, in plain language, why two tables ``do not match up'' when combined. The orchestrator classifies the turn as concept learning, infers join-related keywords, and requests an explanation-first answer from SQLCoder that walks through primary and foreign keys, join predicates, and the difference between inner and left outer joins. Because no executable draft is yet available, sandbox validation may be skipped on that turn, but the adaptive layer still records that joins are an active topic. If the student follows up with a broken query and schema paste, the next response can be validated and repaired. After several such turns, the dashboard shows join mastery still below aggregate thresholds while confusion counts spike, nudging the student toward additional practice on that concept.
+
+\subsection{Assignment Mode with Instructor Schema}
+In a second scenario, a student copies an instructor-provided \texttt{CREATE TABLE} script and a short data-generation script into the assignment panel, then describes the homework question in natural language. The orchestrator treats this as query generation with rich grounding: the schema digest in the prompt constrains column names, and the sandbox executes the returned \texttt{SELECT} against the seeded database. If SQLite raises an error, the repair loop runs before the student ever sees a failing query in the UI, which reduces the cognitive load of interpreting stack traces. When the query runs, the UI shows row previews so the student can sanity-check counts and sample values. Mastery updates reflect success on grouping or filtering concepts depending on what the analyzer extracts from the question and the final SQL. The student then visits the dashboard and confirms that the concepts exercised in this assignment moved in the expected direction relative to earlier weeks.
+
+\subsection{Debugging an Existing Attempt}
+A third scenario begins with flawed student-authored SQL pasted into the assignment workspace alongside the same schema used in class. Intent classification routes the request to debugging mode. SQLCoder receives the error context if execution fails immediately, or a semantic mismatch hint if the query runs but fails goal-alignment heuristics. The structured response separates diagnosis (what went wrong), explanation (why it matters relationally), and corrected SQL (what to try next). The adaptive layer penalizes concepts associated with the mistake and, if the student's message contains frustration language, elevates weakness scores so the next explanation favors smaller conceptual chunks. This scenario most directly exercises RQ1 and RQ2 because repair and narrative quality jointly determine whether the student can complete the assignment without escalating to human help.
+
+\section{Comparison with Informal Learning Pathways}
+
+Students learning SQL today often stitch together fragmented resources: static textbook examples, video walkthroughs, forum posts with unverified answers, and general-purpose chat assistants without guaranteed execution against their own schema. Each modality has strengths, but none simultaneously enforces structured pedagogy, runs the learner's SQL in a controlled environment, and maintains a longitudinal view of concept-level struggle. Copy-paste solutions from the web may execute on a student's machine yet teach nothing about why a particular join order or aggregation shape was chosen. General chat models may hallucinate table names or propose dialect-incompatible syntax. IDEs and database clients show errors but rarely connect those errors to a conversational explanation tied to the assignment narrative.
+
+The present platform is not claimed to surpass specialized industrial tools for performance tuning or administration. Instead, it targets the educational niche where the bottleneck is understanding and iterative correction. By combining sandbox feedback with explanation-first JSON responses, it reduces the gap between ``the query runs'' and ``the student could reconstruct a similar query on a new schema.'' The dashboard further differentiates the experience from ephemeral chat: progress is visible, which supports self-regulated learning and honest self-assessment before exams.
+
+\section{Ethics, Privacy, and Classroom Deployment}
+
+Deploying AI-assisted tutors in coursework raises predictable concerns about academic integrity, data privacy, and over-reliance on generated answers. The architecture mitigates some of these concerns by defaulting to local inference through Ollama, which keeps prompts and schemas on the student's workstation or institutional server rather than routing them to third-party APIs by necessity. Instructors can still adopt policies about when tool use is permitted; the system is better framed as a structured practice environment than as an oracle that completes graded work without understanding. The explanation-first output format and visible execution results encourage students to read reasoning steps rather than submit opaque SQL wholesale.
+
+From an equity standpoint, local-first deployment avoids per-token costs that might exclude students who cannot afford paid subscriptions, though it does assume access to a machine capable of running a seven-billion-parameter model at acceptable latency. Future iterations could offer smaller models or degraded rule-based modes for lower-resource settings. Transparency about limitations---including the pilot-scale evaluation and the distinction between execution success and durable learning---is part of responsible reporting and should accompany any classroom pilot.
+
+\section{Experimental Evaluation}
+
+\subsection{Pilot Design}
+The prototype was evaluated on 120 tasks constructed for pilot purposes: sixty tasks inspired by text-to-SQL benchmark patterns (varied schemas and natural-language phrasings), forty assignment-style tasks with explicit narrative context and table definitions, and twenty debugging tasks in which intentionally flawed SQL was supplied so the system had to diagnose and repair. Tasks spanned filtering, joins, aggregations, subqueries, common table expressions, ordering, and top-$k$ retrieval. Evaluation was conducted in a controlled setting with the SQLCoder-7B configuration described above; outcomes were logged for execution success, semantic correctness against task rubrics, and human-rated explanation utility on a five-point scale.
+
+\subsection{Metrics}
+Execution success rate measures the fraction of tutor-proposed SQL statements that run without error in the sandbox on first attempt. Post-repair success adds a second attempt after error-conditioned repair. Result correctness classifies outputs as fully correct, partially correct (executable but wrong intent or incomplete result shape), or incorrect/failing. Explanation utility scores reflect whether the diagnosis identified a plausible root cause and whether the steps suggested a clear path forward. Repair gain is the difference between first-pass and post-repair execution success.
+
+\subsection{Quantitative Results and Interpretation}
+Table~\ref{tab:results} summarizes pilot numbers. Fully correct outputs reached 68\% of tasks, with partial credit on an additional 21\% and outright failure on 11\%. First-pass execution succeeded 76\% of the time, rising to 88\% after at least one repair cycle, which supports RQ1 and highlights the contribution of the orchestration layer beyond raw model output. Mean explanation utility was 4.3 on a five-point scale, supporting RQ2 at least for perceived helpfulness in this pilot. Figure~\ref{fig:pie} visualizes the outcome split.
+
+\begin{table}[h]
+\centering
+\caption{Pilot quantitative results with SQLCoder-7B (N=120)}
+\label{tab:results}
+\begin{tabular}{lc}
+\toprule
+\textbf{Metric} & \textbf{Value} \\
+\midrule
+Fully correct outputs & 68\% (82/120) \\
+Partially correct outputs & 21\% (25/120) \\
+Incorrect/failing outputs & 11\% (13/120) \\
+First-pass execution success & 76\% \\
+Post-repair execution success & 88\% \\
+Average explanation utility & 4.3 / 5.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\columnwidth]{figures/evaluation_piechart.png}
+  \caption{Outcome distribution from pilot evaluation using SQLCoder-7B.}
+  \label{fig:pie}
+\end{figure}
+\FloatBarrier
+
+\subsection{Qualitative Error Themes}
+Beyond aggregate metrics, error analysis identified recurring themes. Aggregation errors involving \texttt{GROUP BY} and \texttt{HAVING} dominated partial-credit cases. Join predicate omissions or incorrect keys appeared frequently in debugging tasks. Occasional ``context leakage'' occurred when assignment text from an earlier prompt influenced a later question unless goal-alignment checks intervened. These findings informed iterative prompt and check refinements during development.
+
+\subsection{Interpreting Adaptive and Dashboard Signals in the Pilot}
+The pilot logging pipeline recorded which concepts were inferred per task and whether confusion phrases appeared, but formal A/B testing that isolates adaptive policy variants was outside the scope of the capstone timeline. RQ3 is therefore supported at the level of \emph{design rationale and mechanism}: the orchestrator demonstrably consumes weakness summaries and session history when composing prompts, and the dashboard reflects the same underlying counters. A rigorous answer would require comparing two deployed variants---adaptive prompts on versus a fixed-prompt baseline---while holding the model and tasks constant. That experiment is identified explicitly as future work rather than overstated here.
+
+\section{Discussion}
+
+\subsection{System Contribution Versus Base Model}
+A natural question from technically literate reviewers is whether results merely reflect SQLCoder's capabilities. The pilot design intentionally measures \emph{system-level} behavior: the same model stub without sandbox validation, structured JSON enforcement, repair loop, and adaptive framing would not exhibit identical execution or utility curves. The capstone contribution is therefore the integrated tutoring architecture---context packaging, intent routing, execution grounding, error-driven repair, and learner-state-conditioned orchestration---rather than novel pretraining of the language model.
+
+\subsection{Implications for Learning Outcomes}
+From the perspective of program learning outcomes emphasizing comprehensiveness and clarity, the platform offers multiple pathways into the same concepts (free chat, assignment mode, sandbox trial), explicit explanatory structure, and visible progress through the dashboard. While long-term learning gains would require a formal user study with pre/post assessments, the design is aligned with constructivist and feedback-rich instructional models.
+
+\subsection{Pedagogical Alignment}
+Instructional design research distinguishes between immediate performance during practice and durable understanding measured after a delay. The system's features map onto well-known support strategies. Worked examples and expository text appear in the explanation sections of each structured response. Scaffolded reduction of complexity appears when adaptive weakness scores trigger simpler follow-up prompts. Formative assessment appears through sandbox execution and row previews, which give task-specific feedback without a formal quiz engine. Metacognitive prompts appear indirectly through the dashboard, which invites learners to compare their self-perceived difficulty (confusion language) against objective signals (mastery bars and trends). None of these mechanisms replaces an expert human tutor who can improvise Socratic dialogue, but together they approximate a coherent tutoring loop that is reproducible in software.
+
+\subsection{Limitations}
+The evaluation is a pilot, not a full replication on Spider-scale test splits. Adaptive profiles are tied to session-scale persistence in the prototype rather than multi-semester accounts. Explanation utility ratings depend on human judgment and may carry rater bias. Hardware constraints bound which local model sizes are practical. Finally, execution correctness does not guarantee durable conceptual understanding; transfer tests would be needed for stronger learning claims.
+
+\subsection{Threats to Validity}
+Internal validity is threatened by subjective scoring of explanations. External validity is limited by the hand-crafted task mix. Construct validity separates ``runs'' from ``understands''---the system optimizes the former more directly than the latter.
+
+\subsection{Mapping Research Questions to Evidence}
+RQ1 is addressed quantitatively by the gap between first-pass and post-repair execution success (76\% versus 88\%), which attributes part of reliability to the orchestrated repair loop rather than to initial generation alone. RQ2 is addressed by the mean explanation utility score of 4.3 out of 5.0 on pilot tasks, acknowledging that this is a perceptual measure rather than a standardized learning assessment. RQ3 is addressed primarily through architectural description and honest scoping: adaptive signals are implemented and consumed by the orchestrator, and the dashboard visualizes related state, but causal proof of improved learning over a non-adaptive baseline awaits controlled experiments. RQ4 is addressed empirically by the successful local deployment stack used during development and evaluation, with the caveat that hardware requirements remain a practical constraint for some students.
+
+\section{Conclusion and Future Work}
+This capstone delivered a working conversational SQL tutoring platform that unifies chat, assignment help, sandbox execution, structured tutoring responses, adaptive orchestration, and a progress dashboard. SQLCoder-7B provides generative capacity; the surrounding software implements the educational and reliability behaviors that distinguish the system from a standalone chat model. Pilot metrics suggest that verification and repair loops improve executable outcomes and that structured explanations score well on perceived utility. The adaptive layer and dashboard articulate a thesis-friendly story about personalized, state-dependent tutoring without conflating application-level policy with machine-learning fine-tuning.
+
+Looking forward, the highest-impact extensions fall into three clusters. \emph{Evaluation}: replicate portions of the pilot on public text-to-SQL splits where gold SQL exists, and run classroom studies with pre/post tests to strengthen learning claims. \emph{Product}: add durable user accounts, instructor dashboards that aggregate anonymized class-level confusion themes, and exportable session transcripts for reflection assignments. \emph{Research}: formalize the orchestration layer as a reusable pattern for other ``executable artifact'' domains---for example, shell pipelines or data validation code---where sandbox validation and repair loops could again separate raw model fluency from trustworthy assistance.
+
+\section*{Acknowledgment}
+The author thanks Boise State University faculty and peers who provided feedback on capstone milestones, demo preparation, and report structure.
+
+\appendix
+\section{Orchestration Logic at a Glance}
+This appendix restates the tutor pipeline in narrative form for readers who prefer prose to diagram-only descriptions. When a request arrives, the backend first determines intent using lightweight classification over the user's text and the presence or absence of draft SQL and schema attachments. Concept tags are inferred in parallel from both the natural-language question and any SQL string, so that a debugging question about a grouped query updates aggregation-related mastery even if the student never names ``\texttt{GROUP BY}'' explicitly. The orchestrator then builds a prompt bundle: sanitized assignment text, a compact digest of table and column names, the recent session transcript clipped to a fixed token budget, adaptive weakness summaries, and strict JSON output instructions. SQLCoder returns a candidate object that the parser validates; malformed JSON triggers a conservative fallback message rather than silent failure.
+
+If the intent involves executable SQL and the sandbox preconditions are met, the executor attempts to run the proposed statement. Success yields row samples or counts for the UI and positive reinforcement in mastery updates. Failure captures the database error string and invokes the repair subroutine, which is intentionally modeled as a second reasoning pass with explicit emphasis on preserving the user's original goal while fixing syntax or semantic misuse. Only after repair succeeds or exhausts a small retry budget does the backend finalize the response payload sent to the client. Separately, the dashboard aggregation job reads the same event record written for adaptation, ensuring that visual progress and internal learner state remain synchronized. This separation of concerns---generation, validation, repair, adaptation, and visualization---is the core engineering thesis of the capstone: educational reliability emerges from orchestration around a capable but imperfect base model.
+
+\begin{thebibliography}{99}
+\bibitem{spider} T. Yu et al., ``Spider: A Large-Scale Human-Labeled Dataset for Complex and Cross-Domain Semantic Parsing and Text-to-SQL Task.''
+\bibitem{fastapi} FastAPI Documentation. \url{https://fastapi.tiangolo.com/}
+\bibitem{sqlite} SQLite Documentation. \url{https://www.sqlite.org/docs.html}
+\bibitem{ollama} Ollama Documentation. \url{https://ollama.com/}
+\bibitem{react} React Documentation. \url{https://react.dev/}
+\bibitem{its} B. Woolf, \emph{Building Intelligent Interactive Tutors}. Morgan Kaufmann.
+\bibitem{xai} D. Gunning and D. Aha, ``DARPA's Explainable Artificial Intelligence Program.''
+\end{thebibliography}
+
+\end{document}

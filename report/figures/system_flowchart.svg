@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700">
+  <defs>
+    <style>
+      .box { fill:#f8fafc; stroke:#334155; stroke-width:2; rx:10; ry:10; }
+      .title { font: 700 30px Arial, sans-serif; fill:#0f172a; }
+      .label { font: 600 18px Arial, sans-serif; fill:#0f172a; }
+      .small { font: 500 15px Arial, sans-serif; fill:#0f172a; }
+      .arrow { stroke:#334155; stroke-width:2.5; marker-end:url(#m); fill:none; }
+    </style>
+    <marker id="m" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+  </defs>
+
+  <text x="40" y="50" class="title">Conversational SQL Tutoring System Architecture</text>
+
+  <rect class="box" x="50" y="110" width="170" height="70"/>
+  <text x="82" y="153" class="label">Student Web UI</text>
+
+  <rect class="box" x="270" y="110" width="170" height="70"/>
+  <text x="300" y="153" class="label">API Gateway</text>
+
+  <rect class="box" x="490" y="110" width="190" height="70"/>
+  <text x="515" y="153" class="label">Intent Detection</text>
+
+  <rect class="box" x="730" y="110" width="220" height="70"/>
+  <text x="760" y="153" class="label">Tutor Orchestrator</text>
+
+  <rect class="box" x="730" y="250" width="220" height="70"/>
+  <text x="755" y="292" class="label">Explanation Composer</text>
+
+  <rect class="box" x="730" y="390" width="260" height="95"/>
+  <text x="760" y="427" class="label">Structured Tutor Response</text>
+  <text x="760" y="455" class="small">(diagnosis, SQL, steps, checks)</text>
+
+  <rect class="box" x="1010" y="390" width="170" height="95"/>
+  <text x="1030" y="427" class="label">UI Panels</text>
+  <text x="1028" y="455" class="small">Chat / Sandbox</text>
+
+  <rect class="box" x="420" y="250" width="220" height="70"/>
+  <text x="438" y="292" class="label">SQL Sandbox Executor</text>
+
+  <rect class="box" x="420" y="390" width="220" height="70"/>
+  <text x="435" y="430" class="label">Adaptive Learner Model</text>
+
+  <rect class="box" x="420" y="530" width="300" height="95"/>
+  <text x="445" y="568" class="label">Session History + Concept Stats</text>
+  <text x="445" y="596" class="small">weak concepts, mistakes, mastery</text>
+
+  <rect class="box" x="180" y="390" width="200" height="70"/>
+  <text x="205" y="430" class="label">Local LLM Router</text>
+
+  <line class="arrow" x1="220" y1="145" x2="270" y2="145"/>
+  <line class="arrow" x1="440" y1="145" x2="490" y2="145"/>
+  <line class="arrow" x1="680" y1="145" x2="730" y2="145"/>
+  <line class="arrow" x1="840" y1="180" x2="840" y2="250"/>
+  <line class="arrow" x1="840" y1="320" x2="840" y2="390"/>
+  <line class="arrow" x1="990" y1="438" x2="1010" y2="438"/>
+
+  <line class="arrow" x1="730" y1="145" x2="640" y2="275"/>
+  <line class="arrow" x1="730" y1="145" x2="640" y2="425"/>
+  <line class="arrow" x1="730" y1="145" x2="380" y2="425"/>
+
+  <line class="arrow" x1="640" y1="285" x2="730" y2="285"/>
+  <line class="arrow" x1="640" y1="425" x2="730" y2="285"/>
+  <line class="arrow" x1="720" y1="575" x2="840" y2="575"/>
+  <line class="arrow" x1="840" y1="575" x2="840" y2="485"/>
+  <line class="arrow" x1="640" y1="575" x2="640" y2="460"/>
+</svg>

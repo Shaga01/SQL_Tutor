@@ -1,0 +1,4 @@
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+export function AssignmentPanel(props) {
+    return (_jsxs("section", { className: "card", children: [_jsx("h2", { children: "Assignment Workspace" }), _jsx("label", { children: "Assignment Prompt" }), _jsx("textarea", { value: props.assignment, onChange: (e) => props.setAssignment(e.target.value), rows: 4 }), _jsx("label", { children: "Schema SQL (CREATE TABLE ...)" }), _jsx("textarea", { value: props.schemaSql, onChange: (e) => props.setSchemaSql(e.target.value), rows: 6 }), _jsx("label", { children: "Seed SQL (INSERT ...)" }), _jsx("textarea", { value: props.seedSql, onChange: (e) => props.setSeedSql(e.target.value), rows: 4 }), _jsx("label", { children: "Your SQL Answer" }), _jsx("textarea", { value: props.learnerSql, onChange: (e) => props.setLearnerSql(e.target.value), rows: 5 })] }));
+}

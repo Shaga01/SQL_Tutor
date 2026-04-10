@@ -1,0 +1,4 @@
+import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
+export function ChatTutorPage({ question, setQuestion, onAsk, disabled, history }) {
+    return (_jsxs("section", { className: "card", children: [_jsx("h2", { children: "Chat Tutor" }), _jsx("textarea", { rows: 4, value: question, onChange: (e) => setQuestion(e.target.value), placeholder: "Ask any SQL topic, or ask for help debugging your assignment query." }), _jsx("button", { onClick: onAsk, disabled: disabled, children: disabled ? "Working..." : "Ask Tutor" }), history.length > 0 && (_jsxs(_Fragment, { children: [_jsx("h3", { children: "Session Thread" }), _jsx("div", { className: "chatLog", children: history.slice(-8).map((line, idx) => (_jsx("p", { children: line }, `${line}-${idx}`))) })] }))] }));
+}

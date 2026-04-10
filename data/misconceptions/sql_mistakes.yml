@@ -1,0 +1,14 @@
+- id: missing_group_by
+  pattern: "aggregate without group by"
+  concept: group_by
+  hint: "If you select non-aggregated columns with SUM/COUNT/AVG, add GROUP BY for those columns."
+
+- id: wrong_join_key
+  pattern: "incorrect join condition"
+  concept: join
+  hint: "Join on matching primary/foreign keys, not similarly named unrelated columns."
+
+- id: having_vs_where
+  pattern: "using having for non-aggregate filter"
+  concept: having
+  hint: "Use WHERE for row-level filters before grouping, HAVING for aggregated group filters."

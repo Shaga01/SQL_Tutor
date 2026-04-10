@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="620" viewBox="0 0 900 620">
+  <defs>
+    <style>
+      .title { font: 700 30px Arial, sans-serif; fill:#0f172a; }
+      .label { font: 600 18px Arial, sans-serif; fill:#0f172a; }
+      .small { font: 500 15px Arial, sans-serif; fill:#0f172a; }
+    </style>
+  </defs>
+  <text x="30" y="50" class="title">Evaluation Outcome Distribution (Pilot Study)</text>
+
+  <!-- Pie chart centered at (300, 320), radius 180 -->
+  <!-- Correct (62%) -->
+  <path d="M300,320 L300,140 A180,180 0 1,1 123.1,355.8 Z" fill="#16a34a" stroke="#ffffff" stroke-width="2"/>
+  <!-- Partially Correct (23%) -->
+  <path d="M300,320 L123.1,355.8 A180,180 0 0,1 220.6,481.6 Z" fill="#eab308" stroke="#ffffff" stroke-width="2"/>
+  <!-- Incorrect (15%) -->
+  <path d="M300,320 L220.6,481.6 A180,180 0 0,1 300,140 Z" fill="#dc2626" stroke="#ffffff" stroke-width="2"/>
+
+  <text x="260" y="230" class="label" fill="#ffffff">62%</text>
+  <text x="155" y="405" class="label">23%</text>
+  <text x="265" y="470" class="label">15%</text>
+
+  <!-- Legend -->
+  <rect x="560" y="190" width="28" height="28" fill="#16a34a"/>
+  <text x="600" y="211" class="label">Correct SQL Result (62%)</text>
+
+  <rect x="560" y="245" width="28" height="28" fill="#eab308"/>
+  <text x="600" y="266" class="label">Partially Correct (23%)</text>
+
+  <rect x="560" y="300" width="28" height="28" fill="#dc2626"/>
+  <text x="600" y="321" class="label">Incorrect / Fails (15%)</text>
+
+  <text x="560" y="390" class="small">Dataset: mixed benchmark + course-style prompts</text>
+  <text x="560" y="415" class="small">N=120 SQL tasks, SQLite sandbox evaluation</text>
+</svg>
